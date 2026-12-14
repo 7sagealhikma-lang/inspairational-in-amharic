@@ -620,6 +620,7 @@
 
     // ==================== STATE ====================
     let enteredCode = '';
+    let threeDigitTimer = null;
     const MAX_LENGTH = 4;
 
     const indicators = document.querySelectorAll('.indicator');
@@ -645,69 +646,83 @@
     }
 
     function resetCode() {
-      enteredCode = '';
-      updateIndicators();
+  clearTimeout(threeDigitTimer);
+  enteredCode = '';
+  updateIndicators();
+      }
+
+    function getCandidates() {
+  const now = new Date();
+  const h = now.getHours();
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const h12 = h % 12 || 12;
+
+  return [...new Set([
+    `${h12}${m}`,
+    `${String(h12).padStart(2, '0')}${m}`,
+    `${String(h).padStart(2, '0')}${m}`
+  ])];
+}
+
+function isValidCode(code) {
+  return getCandidates().includes(code);
+}
+
+function handleKey(key) {
+  const btn = keypad.querySelector(`[data-key="${key}"]`);
+  if (btn) {
+    btn.classList.add('pressed');
+    setTimeout(() => btn.classList.remove('pressed'), 150);
+  }
+
+  if (key === 'del') {
+    clearTimeout(threeDigitTimer);
+    enteredCode = enteredCode.slice(0, -1);
+    updateIndicators();
+    return;
+  }
+
+  if (key === 'heart') {
+    attemptUnlock();
+    return;
+  }
+
+  if (enteredCode.length >= MAX_LENGTH) return;
+
+  enteredCode += key;
+  updateIndicators();
+
+  if (enteredCode.length === 3) {
+    clearTimeout(threeDigitTimer);
+    if (isValidCode(enteredCode)) {
+      // 3-digit code already matches the current time → unlock now
+      attemptUnlock();
+    } else {
+      // Give plenty of time to tap the 4th digit
+      threeDigitTimer = setTimeout(() => {
+        if (enteredCode.length === 3) {
+          attemptUnlock();
+        }
+      }, 1500);
     }
+  } else if (enteredCode.length === 4) {
+    clearTimeout(threeDigitTimer);
+    attemptUnlock();
+  }
+}
 
-    function handleKey(key) {
-      const btn = keypad.querySelector(`[data-key="${key}"]`);
-      if (btn) {
-        btn.classList.add('pressed');
-        setTimeout(() => btn.classList.remove('pressed'), 150);
-      }
+// ==================== UNLOCK ATTEMPT ====================
+function attemptUnlock() {
+  clearTimeout(threeDigitTimer);
 
-      if (key === 'del') {
-        enteredCode = enteredCode.slice(0, -1);
-        updateIndicators();
-        return;
-      }
-
-      if (key === 'heart') {
-        attemptUnlock();
-        return;
-      }
-
-      if (enteredCode.length >= MAX_LENGTH) return;
-
-      enteredCode += key;
-      updateIndicators();
-
-      if (enteredCode.length === 3) {
-        setTimeout(() => {
-          if (enteredCode.length === 3) {
-            attemptUnlock();
-          }
-        }, 600);
-      }
-
-      if (enteredCode.length === 4) {
-        attemptUnlock();
-      }
-    }
-
-    // ==================== UNLOCK ATTEMPT ====================
-    function attemptUnlock() {
-      const now = new Date();
-      const h = now.getHours();
-      const m = String(now.getMinutes()).padStart(2, '0');
-      const h12 = h % 12 || 12;
-
-      const candidates = [
-        `${h12}${m}`,
-        `${String(h12).padStart(2, '0')}${m}`,
-        `${String(h).padStart(2, '0')}${m}`
-      ];
-
-      const uniqueCandidates = [...new Set(candidates)];
-
-      if (uniqueCandidates.includes(enteredCode)) {
-        errorMsg.classList.remove('show');
-        goToEnvelope();
-      } else {
-        showError('That doesn\'t match your phone time. Try again.');
-        resetCode();
-      }
-    }
+  if (getCandidates().includes(enteredCode)) {
+    errorMsg.classList.remove('show');
+    goToEnvelope();
+  } else {
+    showError('That doesn\'t match your phone time. Try again.');
+    resetCode();
+  }
+}
 
     // ==================== SCREEN NAVIGATION ====================
     const screenUnlock = document.getElementById('screenUnlock');
