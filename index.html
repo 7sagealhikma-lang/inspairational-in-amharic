@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TimeKey — A Message in Time</title>
+  <style>
+    /* ========== RESET & BASE ========== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0612;
+      overflow: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(180, 70, 220, 0.45) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(240, 100, 180, 0.4) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(100, 60, 200, 0.3) 0%, transparent 60%),
+        linear-gradient(135deg, #1a0a2e 0%, #0d0618 100%);
+      z-index: -2;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1' fill='rgba(255,255,255,0.06)'/%3E%3C/svg%3E");
+      z-index: -1;
+      animation: drift 30s linear infinite;
+    }
+
+    @keyframes drift {
+      from { transform: translate(0, 0); }
+      to { transform: translate(60px, 60px); }
+    }
+
+    /* ========== MINI LOGO BUTTON ========== */
+.logo-btn {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(91, 157, 255, 0.45);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #5b9dff;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+  z-index: 1000;
+  transition: transform 0.25s ease, background 0.25s ease,
+              border-color 0.25s ease, box-shadow 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+  animation: logoGlow 3s ease-in-out infinite;
+}
+
+.logo-btn:hover,
+.logo-btn:active {
+  transform: scale(1.12) rotate(-6deg);
+  background: rgba(91, 157, 255, 0.22);
+  border-color: rgba(91, 157, 255, 0.75);
+  color: #7fb6ff;
+  box-shadow:
+    0 0 24px rgba(91, 157, 255, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  animation: none;
+}
+
+@keyframes logoGlow {
+  0%, 100% { box-shadow: 0 4px 16px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.15); }
+  50%      { box-shadow: 0 4px 20px rgba(91,157,255,0.45), inset 0 1px 0 rgba(255,255,255,0.15); }
+}
+
+    /* ========== SCREEN CONTAINER ========== */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 420px;
+      padding: 20px;
+      animation: fadeSlide 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ========== GLASS PANEL ========== */
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 28px;
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      padding: 32px 24px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(from 0deg, transparent, rgba(255, 182, 220, 0.06), transparent 30%);
+      animation: shimmer 8s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shimmer { to { transform: rotate(360deg); } }
+
+    /* ========== LIVE CLOCK ========== */
+    .live-clock { text-align: center; margin-bottom: 8px; }
+
+    .live-clock .time {
+      font-size: 2.8rem;
+      font-weight: 300;
+      letter-spacing: 3px;
+      color: #fff;
+      text-shadow: 0 0 30px rgba(240, 130, 200, 0.6);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .live-clock .label {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* ========== UNLOCK SCREEN ========== */
+    .unlock-title {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 1.1rem;
+      font-weight: 400;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .unlock-subtitle {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 0.78rem;
+      margin-bottom: 24px;
+    }
+
+    /* ========== PASSWORD INDICATORS ========== */
+    .indicators {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .indicator {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: transparent;
+      transition: all 0.3s ease;
+    }
+
+    .indicator.filled {
+      background: #f8a0c8;
+      border-color: #f8a0c8;
+      box-shadow: 0 0 12px rgba(248, 160, 200, 0.7);
+      transform: scale(1.15);
+    }
+
+    .indicator.shake {
+      animation: shake 0.4s ease;
+      border-color: #ff6b6b;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    /* ========== HEART KEYPAD ========== */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-width: 260px;
+      margin: 0 auto 20px;
+    }
+
+    .key {
+      aspect-ratio: 1 / 0.85;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fff;
+      font-size: 1.4rem;
+      font-weight: 300;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .key::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 50% 30%, rgba(255, 182, 220, 0.25), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .key:active,
+    .key.pressed {
+      transform: scale(0.9);
+      background: rgba(255, 182, 220, 0.25);
+      border-color: rgba(255, 182, 220, 0.6);
+      box-shadow: 0 0 20px rgba(240, 130, 200, 0.5);
+    }
+
+    .key:active::after,
+    .key.pressed::after { opacity: 1; }
+
+    .key.delete { font-size: 1rem; color: rgba(255, 255, 255, 0.5); }
+    .key.heart { color: #f8a0c8; font-size: 1.2rem; }
+
+    /* ========== ERROR MESSAGE ========== */
+    .error-msg {
+      text-align: center;
+      color: #ff8888;
+      font-size: 0.8rem;
+      min-height: 20px;
+      margin-top: 8px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .error-msg.show { opacity: 1; }
+
+    /* ========== ENVELOPE OPENING SCREEN ========== */
+    .envelope-wrapper {
+      perspective: 800px;
+      width: 260px;
+      height: 180px;
+      margin: 0 auto 30px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .envelope {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope.open .flap { transform: rotateX(180deg); z-index: 0; }
+    .envelope.open .letter { transform: translateY(-60px); opacity: 1; }
+
+    .flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      background: linear-gradient(135deg, rgba(240, 160, 200, 0.35), rgba(180, 120, 220, 0.3));
+      border-radius: 12px 12px 0 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transform-origin: top center;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
+      backdrop-filter: blur(10px);
+    }
+
+    .envelope-body {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 80%;
+      background: linear-gradient(135deg, rgba(200, 140, 220, 0.25), rgba(140, 90, 180, 0.35));
+      border-radius: 0 0 12px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+      z-index: 1;
+    }
+
+    .letter {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(0);
+      width: 80%;
+      height: 70%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      backdrop-filter: blur(10px);
+      z-index: 0;
+      opacity: 0;
+      transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+    }
+
+    .tap-hint {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 0.8rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    /* ========== MESSAGE REVEAL SCREEN ========== */
+    .message-card { text-align: center; }
+
+    .message-card .time-stamp {
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.35);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .message-card .quote {
+      font-size: 1.25rem;
+      line-height: 1.7;
+      color: #fff;
+      font-weight: 300;
+      font-style: italic;
+      text-shadow: 0 0 20px rgba(240, 130, 200, 0.2);
+      margin-bottom: 20px;
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+    }
+
+    .message-card .divider {
+      width: 40px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.2);
+      margin: 0 auto 16px;
+    }
+
+    .message-card .reflection {
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.5);
+      line-height: 1.5;
+    }
+
+    /* ========== ACTION BUTTON ========== */
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 28px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(10px);
+      color: rgba(255, 255, 255, 0.8);
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      -webkit-tap-highlight-color: transparent;
+      max-width: 180px;
+      margin: 0 auto;
+    }
+
+    .btn:hover,
+    .btn:active {
+      background: rgba(255, 182, 220, 0.18);
+      border-color: rgba(255, 182, 220, 0.4);
+      color: #fff;
+    }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 380px) {
+      .glass { padding: 24px 16px; }
+      .keypad { max-width: 220px; gap: 8px; }
+      .key { font-size: 1.2rem; }
+      .live-clock .time { font-size: 2.2rem; }
+      .logo-btn { width: 40px; height: 40px; top: 10px; right: 10px; }
+      .logo-btn svg { width: 20px; height: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <a href="https://7sagealhikma-lang.github.io/t19/"
+   target="_blank"
+   rel="noopener noreferrer"
+   class="logo-btn"
+   aria-label="TimeKey — open project page"
+   title="TimeKey">
+  T19
+</a>
+
+  <!-- ==================== SCREEN 1: UNLOCK ==================== -->
+  <div class="screen active" id="screenUnlock">
+    <div class="glass">
+      <div class="live-clock">
+        <div class="time" id="clockDisplay">--:--</div>
+        <div class="label">Your local time</div>
+      </div>
+
+      <p class="unlock-title">A little message is waiting for you.</p>
+      <p class="unlock-subtitle">Enter the time shown on your phone</p>
+
+      <div class="indicators" id="indicators">
+        <div class="indicator" data-index="0"></div>
+        <div class="indicator" data-index="1"></div>
+        <div class="indicator" data-index="2"></div>
+        <div class="indicator" data-index="3"></div>
+      </div>
+
+      <div class="keypad" id="keypad">
+        <button class="key" data-key="1">1</button>
+        <button class="key" data-key="2">2</button>
+        <button class="key" data-key="3">3</button>
+        <button class="key" data-key="4">4</button>
+        <button class="key" data-key="5">5</button>
+        <button class="key" data-key="6">6</button>
+        <button class="key" data-key="7">7</button>
+        <button class="key" data-key="8">8</button>
+        <button class="key" data-key="9">9</button>
+        <button class="key delete" data-key="del">⌫</button>
+        <button class="key" data-key="0">0</button>
+        <button class="key heart" data-key="heart">♡</button>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 2: ENVELOPE ==================== -->
+  <div class="screen" id="screenEnvelope">
+    <div class="glass" style="text-align:center;">
+      <p class="unlock-title">The key fits.</p>
+      <p class="unlock-subtitle">Tap the envelope to open your message</p>
+
+      <div class="envelope-wrapper" id="envelopeWrapper">
+        <div class="envelope" id="envelope">
+          <div class="flap"></div>
+          <div class="letter">💌</div>
+          <div class="envelope-body"></div>
+        </div>
+      </div>
+
+      <p class="tap-hint">Tap to open</p>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 3: MESSAGE ==================== -->
+  <div class="screen" id="screenMessage">
+    <div class="glass">
+      <div class="message-card">
+        <div class="time-stamp" id="timeStamp">--:--</div>
+        <div class="quote" id="quoteText"></div>
+        <div class="divider"></div>
+        <div class="reflection" id="reflectionText"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="resetBtn">↺ Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STOIC QUOTE LIBRARY (50+) ====================
+    const QUOTES = [
+      "You cannot control the wind, but you can learn to adjust your sails.",
+      "Your peace becomes stronger when you stop negotiating with things beyond your control.",
+      "Master your reactions, and you will no longer be a prisoner of circumstances.",
+      "Not every battle deserves your energy.",
+      "Silence is sometimes the strongest response to unnecessary noise.",
+      "The world may be unpredictable, but your character is your responsibility.",
+      "Do not surrender your peace to someone else's behaviour.",
+      "A calm mind can see what an angry mind overlooks.",
+      "You don't need to win every argument to protect your dignity.",
+      "Freedom begins when you stop depending on things you cannot command.",
+      "Difficult days are not proof of a difficult life; they are opportunities to practise strength.",
+      "You are not defeated by falling, but by refusing to rise.",
+      "A strong person is not one who never struggles, but one who continues with purpose.",
+      "Let hardship train your character, not destroy your kindness.",
+      "Your circumstances may challenge you, but they do not define your worth.",
+      "Every obstacle is an invitation to practise patience.",
+      "You become stronger every time you choose discipline over comfort.",
+      "Do not fear the difficult road; fear becoming someone who never tries.",
+      "Your greatest victory may be the battle nobody sees.",
+      "Carry your responsibilities without carrying unnecessary resentment.",
+      "Yesterday has passed. Tomorrow has not arrived. Your power lives in today.",
+      "Do not waste the present worrying about a future you cannot guarantee.",
+      "Time is your most precious possession; spend it consciously.",
+      "A peaceful life is built one deliberate decision at a time.",
+      "Stop waiting for perfect conditions to become the person you want to be.",
+      "The present moment is the only place where action is possible.",
+      "Do not let yesterday's mistakes steal today's opportunities.",
+      "Live deliberately; time does not negotiate.",
+      "You cannot recover wasted time, but you can change how you use what remains.",
+      "Make today's actions worthy of the life you want to remember.",
+      "You do not need an audience to live a meaningful life.",
+      "Being alone is not being incomplete.",
+      "Your worth does not increase when people applaud or decrease when they ignore you.",
+      "Build a life you enjoy even when nobody is watching.",
+      "Never exchange your inner peace for temporary approval.",
+      "The person you become in solitude is the person you carry into the world.",
+      "Stop explaining your journey to people who are not walking it.",
+      "You are responsible for your happiness, not for everyone's opinion of you.",
+      "Protect your attention; it shapes the direction of your life.",
+      "A quiet life with a clear conscience is a beautiful achievement.",
+      "Small acts of discipline create extraordinary changes over time.",
+      "Do what needs to be done, even when motivation is absent.",
+      "Your habits are quietly building the person you are becoming.",
+      "Do not wish for an easier path; develop stronger character.",
+      "Progress does not need applause.",
+      "Choose what is right over what is comfortable.",
+      "A meaningful life is constructed through consistent actions.",
+      "Do not confuse being busy with making progress.",
+      "Your attention is a resource. Invest it wisely.",
+      "Become someone your future self can trust."
+    ];
+
+    const REFLECTIONS = [
+      "A Stoic-inspired reflection.",
+      "Let this thought settle quietly.",
+      "Carry this into your day.",
+      "Pause and breathe with this.",
+      "A small seed for your mind."
+    ];
+
+    // ==================== TIME-TO-QUOTE MAPPING ====================
+    function getQuoteForTime(date) {
+      const minutesOfDay = date.getHours() * 60 + date.getMinutes();
+      const index = minutesOfDay % QUOTES.length;
+      return {
+        quote: QUOTES[index],
+        reflection: REFLECTIONS[index % REFLECTIONS.length],
+        index: index
+      };
+    }
+
+    // ==================== LIVE CLOCK ====================
+    const clockDisplay = document.getElementById('clockDisplay');
+
+    function updateClock() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const h12 = h % 12 || 12;
+      clockDisplay.textContent = `${h12}:${m}`;
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ==================== STATE ====================
+    let enteredCode = '';
+    const MAX_LENGTH = 4;
+
+    const indicators = document.querySelectorAll('.indicator');
+    const errorMsg = document.getElementById('errorMsg');
+    const keypad = document.getElementById('keypad');
+
+    function updateIndicators() {
+      indicators.forEach((ind, i) => {
+        ind.classList.toggle('filled', i < enteredCode.length);
+      });
+    }
+
+    function showError(message) {
+      errorMsg.textContent = message;
+      errorMsg.classList.add('show');
+      indicators.forEach(ind => {
+        if (ind.classList.contains('filled')) {
+          ind.classList.add('shake');
+          setTimeout(() => ind.classList.remove('shake'), 400);
+        }
+      });
+      setTimeout(() => errorMsg.classList.remove('show'), 2000);
+    }
+
+    function resetCode() {
+      enteredCode = '';
+      updateIndicators();
+    }
+
+    function handleKey(key) {
+      const btn = keypad.querySelector(`[data-key="${key}"]`);
+      if (btn) {
+        btn.classList.add('pressed');
+        setTimeout(() => btn.classList.remove('pressed'), 150);
+      }
+
+      if (key === 'del') {
+        enteredCode = enteredCode.slice(0, -1);
+        updateIndicators();
+        return;
+      }
+
+      if (key === 'heart') {
+        attemptUnlock();
+        return;
+      }
+
+      if (enteredCode.length >= MAX_LENGTH) return;
+
+      enteredCode += key;
+      updateIndicators();
+
+      if (enteredCode.length === 3) {
+        setTimeout(() => {
+          if (enteredCode.length === 3) {
+            attemptUnlock();
+          }
+        }, 600);
+      }
+
+      if (enteredCode.length === 4) {
+        attemptUnlock();
+      }
+    }
+
+    // ==================== UNLOCK ATTEMPT ====================
+    function attemptUnlock() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const h12 = h % 12 || 12;
+
+      const candidates = [
+        `${h12}${m}`,
+        `${String(h12).padStart(2, '0')}${m}`,
+        `${String(h).padStart(2, '0')}${m}`
+      ];
+
+      const uniqueCandidates = [...new Set(candidates)];
+
+      if (uniqueCandidates.includes(enteredCode)) {
+        errorMsg.classList.remove('show');
+        goToEnvelope();
+      } else {
+        showError('That doesn\'t match your phone time. Try again.');
+        resetCode();
+      }
+    }
+
+    // ==================== SCREEN NAVIGATION ====================
+    const screenUnlock = document.getElementById('screenUnlock');
+    const screenEnvelope = document.getElementById('screenEnvelope');
+    const screenMessage = document.getElementById('screenMessage');
+
+    function showScreen(screen) {
+      [screenUnlock, screenEnvelope, screenMessage].forEach(s => s.classList.remove('active'));
+      screen.classList.add('active');
+    }
+
+    function goToEnvelope() {
+      showScreen(screenEnvelope);
+      const envelope = document.getElementById('envelope');
+      envelope.classList.remove('open');
+    }
+
+    // ==================== ENVELOPE INTERACTION ====================
+    const envelopeWrapper = document.getElementById('envelopeWrapper');
+    const envelope = document.getElementById('envelope');
+
+    envelopeWrapper.addEventListener('click', () => {
+      if (envelope.classList.contains('open')) return;
+      envelope.classList.add('open');
+      setTimeout(() => {
+        goToMessage();
+      }, 1200);
+    });
+
+    // ==================== MESSAGE SCREEN ====================
+    const quoteText = document.getElementById('quoteText');
+    const reflectionText = document.getElementById('reflectionText');
+    const timeStamp = document.getElementById('timeStamp');
+
+    function goToMessage() {
+      const now = new Date();
+      const { quote, reflection } = getQuoteForTime(now);
+
+      const h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const h12 = h % 12 || 12;
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      timeStamp.textContent = `${h12}:${m} ${ampm} — A MESSAGE IN TIME`;
+
+      quoteText.textContent = `“${quote}”`;
+      reflectionText.textContent = reflection;
+
+      showScreen(screenMessage);
+    }
+
+    // ==================== RESET ====================
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      resetCode();
+      showScreen(screenUnlock);
+    });
+
+    // ==================== EVENT LISTENERS ====================
+    keypad.addEventListener('click', (e) => {
+      const keyBtn = e.target.closest('.key');
+      if (!keyBtn) return;
+      handleKey(keyBtn.dataset.key);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!screenUnlock.classList.contains('active')) return;
+
+      if (e.key >= '0' && e.key <= '9') {
+        handleKey(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleKey('del');
+      } else if (e.key === 'Enter') {
+        attemptUnlock();
+      }
+    });
+
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) e.preventDefault();
+      lastTouchEnd = now;
+    }, false);
+  </script>
+</body>
+</html>
